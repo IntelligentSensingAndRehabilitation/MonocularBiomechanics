@@ -22,6 +22,7 @@ from monocular_demos.biomechanics_mjx.monocular_trajectory import (
 )
 from monocular_demos.utils import load_metrabs, joint_names, video_reader
 from monocular_demos.dataset import MonocularDataset,get_samsung_calibration
+from monocular_demos.paths import fitted_model_filename, keypoints_filename
 
 fk = ForwardKinematics(
     xml_path="monocular_demos/biomechanics_mjx/data/humanoid/humanoid_torque.xml",
@@ -34,7 +35,6 @@ jax.config.update("jax_enable_x64", True)
 
 
 def save_metrabs_data(accumulated, video_name):
-    fname = video_name.split("/")[-1].split(".")[0]
     boxes, pose3d, pose2d, confs = [], [], [], []
     for i, (box, p3d, p2d) in enumerate(
         zip(accumulated["boxes"], accumulated["poses3d"], accumulated["poses2d"])
@@ -52,8 +52,8 @@ def save_metrabs_data(accumulated, video_name):
         pose2d.append(p2d[0].numpy())
         confs.append(np.ones((87)))
 
-        with open(f"{fname}_keypoints.npz", "wb") as f:
-            np.savez(f, keypoints3d=pose3d, keypoints2d=pose2d, boxes=boxes, confs=confs)
+    with open(keypoints_filename(video_name), "wb") as f:
+        np.savez(f, keypoints3d=pose3d, keypoints2d=pose2d, boxes=boxes, confs=confs)
 
 def find_matching_video(fname):
     """Find a video file that matches the given filename with any video extension"""
@@ -69,7 +69,7 @@ def find_matching_video(fname):
 def render_mjx(selected_file, progress=gr.Progress()):
     """Load saved data and create visualizations"""
     if not selected_file or selected_file == "No fitted models found":
-        return "Please select a fitted model file first.", None, None
+        return "Please select a fitted model file first.", None
     
     fname = selected_file.replace('_fitted_model.npz', '')
     
@@ -170,9 +170,8 @@ def get_framerate(video_path):
 
 
 def load_metrabs_data(video_name):
-    fname = video_name.split("/")[-1].split(".")[0]
     try:
-        with open(f"{fname}_keypoints.npz", "rb") as f:
+        with open(keypoints_filename(video_name), "rb") as f:
             data = np.load(f, allow_pickle=True)
             boxes = data["boxes"]
             keypoints2d = data["keypoints2d"]
@@ -306,8 +305,7 @@ def process_videos_with_biomechanics(
         )
 
         # save zip archive
-        fname = video_path.split("/")[-1].split(".")[0]
-        with open(f"{fname}_fitted_model.npz", "wb") as f:
+        with open(fitted_model_filename(video_path), "wb") as f:
             np.savez(
                 f,
                 timestamps=np.array(timestamps),
@@ -331,7 +329,7 @@ def get_available_fitted_models():
 def load_and_visualize_data(selected_file, selected_joints=None):
     """Load saved data and create visualizations"""
     if not selected_file or selected_file == "No fitted models found":
-        return "Please select a fitted model file first.", None, None
+        return "Please select a fitted model file first.", None
     
     selected_joint_inds = [fk.joint_names.index(joint) for joint in selected_joints] if selected_joints else []
     
