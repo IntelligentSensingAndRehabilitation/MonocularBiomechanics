@@ -52,7 +52,29 @@ Note that this demo is not optimized for videos with many people in view -- if y
 
 **This demo is intended for proof-of-concept fitting only.** Production runs should consider using [PosePipeline](https://github.com/IntelligentSensingAndRehabilitation/PosePipeline) or contact the authors for a Docker container.
 
-**Camera intrinsics:** The demo uses default camera intrinsics from a Samsung Galaxy S20 (see [`monocular_demos/dataset.py:get_samsung_calibration`](monocular_demos/dataset.py#L510)). Most proof-of-concept fits will work fine with these defaults, but results may vary if your camera's intrinsics differ significantly. For best results, provide calibration parameters specific to your device.
+**Camera intrinsics:** The demo uses default camera intrinsics from a Samsung Galaxy S20 (see [`monocular_demos/dataset.py:get_samsung_calibration`](monocular_demos/dataset.py#L510)). Most proof-of-concept fits will work fine with these defaults, but results may vary if your camera's intrinsics differ significantly. For best results, calibrate your camera and load device-specific parameters as described below.
+
+### Custom Camera Intrinsics and Distortion
+
+To compute intrinsics for a webcam or another camera, run checkerboard calibration with OpenCV (`cv2.calibrateCamera`) or use the calibration script in [`MultiCameraTracking/multi_camera/analysis/calibration.py`](https://github.com/IntelligentSensingAndRehabilitation/MultiCameraTracking/blob/main/multi_camera/analysis/calibration.py). From the resulting 3x3 OpenCV camera matrix `K` (`[[fx, 0, cx], [0, fy, cy], [0, 0, 1]]`) and 5-element distortion vector `dist_coeffs` (`[k1, k2, p1, p2, k3]`), build the `camera_params` dictionary in the format expected by [`monocular_demos/camera.py`](monocular_demos/camera.py):
+
+```python
+import numpy as np
+
+# OpenCV outputs: 3x3 intrinsic matrix K and 5-element distortion vector dist_coeffs ([k1, k2, p1, p2, k3])
+mtx = (K[[0, 1, 0, 1], [0, 1, 2, 2]] / 1000.0).reshape(1, 4)
+dist = np.asarray(dist_coeffs, dtype=float).reshape(1, 5)
+camera_params = {
+    "mtx": mtx,
+    "dist": dist,
+    "rvec": np.zeros((1, 3)),
+    "tvec": np.zeros((1, 3)),
+}
+```
+
+`camera_params["mtx"]` stores `[fx, fy, cx, cy]` divided by `1000.0` because `get_intrinsic` in [`monocular_demos/camera.py`](monocular_demos/camera.py) multiplies those entries back by `1000.0`. For distortion, `project_distortion` applies `dist[0]` (`k1`) during 2D reprojection optimization, while `distort_3d` applies all five coefficients (`k1, k2, p1, p2, k3`) when rendering overlays. Providing calibrated `dist` values improves projection accuracy when using lenses with noticeable distortion such as webcams.
+
+To use your calibration in the Gradio demo, update `get_samsung_calibration()` in [`monocular_demos/dataset.py`](monocular_demos/dataset.py#L510), or replace the `get_samsung_calibration()` calls in both [`main.py`](main.py#L275) (`process_videos_with_biomechanics`, passed to `MonocularDataset`) and [`monocular_demos/biomechanics_mjx/visualize.py`](monocular_demos/biomechanics_mjx/visualize.py#L340) (`render_overlay`). In custom scripts, pass `camera_params` directly to `MonocularDataset(..., camera_params=camera_params)` and `get_overlay_monocular(camera_params, ...)`.
 
 
 # Jupyter Notebook
