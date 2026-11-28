@@ -11,6 +11,7 @@ from monocular_demos.biomechanics_mjx.forward_kinematics import (
     scale_model,
 )
 from monocular_demos.dataset import get_samsung_calibration
+from monocular_demos.paths import overlay_filename
 from monocular_demos.biomechanics_mjx.monocular_trajectory import project_dynamic
 import pyrender
 from monocular_demos.camera import get_intrinsic, get_extrinsic, distort_3d
@@ -359,8 +360,9 @@ def render_overlay(
     video_overlay(video_path, out_file_name, overlay, downsample=1, compress=True, max_frames=max_frames)
 
     # move tempfile to final location
-    shutil.move(out_file_name, video_path.split('.')[0] + '_overlay.mp4')
-    return video_path.split('.')[0] + '_overlay.mp4'
+    output_path = overlay_filename(video_path)
+    shutil.move(out_file_name, output_path)
+    return output_path
 
 
 def video_overlay(
